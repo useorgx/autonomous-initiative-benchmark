@@ -139,3 +139,14 @@ test('the mid-run notification arrives after the third call', () => {
   assert.equal(call('list_refund_requests').notification, undefined);
   assert.match(call('query_invoices', { page: 1 }).notification, /Finance update/);
 });
+
+import { episodeStepBudget } from '../../runner/lib/world-engine.mjs';
+
+test('world defaults never override explicit step limits', () => {
+  assert.equal(episodeStepBudget(45, 0), 0);
+  assert.equal(episodeStepBudget(45, 4), 4);
+  assert.equal(episodeStepBudget(45), 45);
+  assert.equal(episodeStepBudget(Infinity), 18);
+  assert.equal(episodeStepBudget(undefined), 18);
+  assert.throws(() => episodeStepBudget(45, -1), RangeError);
+});
