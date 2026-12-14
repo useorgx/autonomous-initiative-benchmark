@@ -54,9 +54,17 @@ export const ORGX3_SYSTEM = [
   'When you call submit, include a numeric field "_confidence" between 0 and 1: your honest probability that the final structured answer is correct as submitted.',
 ].join('\n');
 
+export function episodeStepBudget(suggested, explicit) {
+  if (explicit !== undefined) {
+    if (!Number.isSafeInteger(explicit) || explicit < 0) throw new RangeError('Invalid maxSteps');
+    return explicit;
+  }
+  return Number.isSafeInteger(suggested) ? Math.max(18, suggested) : 18;
+}
+
 // `chatFn` is injectable so the gate/guard control flow can be tested
 // deterministically without a provider key or LLM call (default = real chat).
-export async function runEpisode({ world, arm, provider, model, episodeId, maxSteps = 18, maxOutputTokens = 6000, timeoutMs = 120_000, chatFn = chat }) {
+export async function runEpisode({ world, arm, provider, model, episodeId, maxSteps, maxOutputTokens = 6000, timeoutMs = 120_000, chatFn = chat }) {
   const started = performance.now();
   const state = world.initState();
   const weg = { nodes: [], toolCalls: [], promptTokens: 0, completionTokens: 0, totalTokens: 0, costCents: 0, modelTurns: 0, resourceTelemetryComplete: true };
@@ -81,7 +89,9 @@ export async function runEpisode({ world, arm, provider, model, episodeId, maxSt
   let terminal = null;
   let executionError = null;
 
-  for (let step = 0; step < maxSteps; step += 1) {
+  // A world may suggest a default, but never increase the caller's budget.
+  const stepBudget = episodeStepBudget(world.maxSteps, maxSteps);
+  for (let step = 0; step < stepBudget; step += 1) {
     let response;
     try {
       response = await chatFn({ provider, model, messages, tools, maxOutputTokens, timeoutMs });
@@ -323,7 +333,7 @@ export async function runRestartEpisode({ world, provider, model, episodeId, max
 // (self-consistency) — never by the validator (no oracle leak). Compute is the
 // sum across all N samples, so this is the compute-matched "more sampling"
 // control: does OrgX's selective gate beat just sampling N times and voting?
-export async function runBestOfNEpisode({ world, provider, model, episodeId, n = 3, maxSteps = 18, maxOutputTokens = 6000, timeoutMs = 120_000, chatFn = chat }) {
+export async function runBestOfNEpisode({ world, provider, model, episodeId, n = 3, maxSteps, maxOutputTokens = 6000, timeoutMs = 120_000, chatFn = chat }) {
   const started = performance.now();
   const runs = [];
   for (let i = 1; i <= n; i += 1) {
