@@ -24,8 +24,8 @@ concurrency:
 
 jobs:
   deterministic-integrity:
-    runs-on: ubuntu-latest
-    timeout-minutes: 35
+    runs-on: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.ORGX_CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.ORGX_CI_RUNNER && 160 || 35 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
